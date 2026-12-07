@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <script>window.KS_LOCK_PORTRAIT=true</script>
 <link rel="canonical" href="https://www.klunkevoks.dk/pages/killer-sudoku">
-<style>html,body{margin:0;padding:0;height:100%}#app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<style>html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0;width:100%}#app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 <title>Killer Sudoku</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -879,17 +879,23 @@ function rotState(){const phone=matchMedia('(pointer:coarse)').matches&&Math.min
   ROT=a;const r=document.documentElement,app=$('#app');r.classList.toggle('rotp',!!a);r.classList.toggle('rotl',a===-90);r.classList.toggle('rotr',a===90);
   if(a){app.style.width=innerHeight+'px';app.style.height=innerWidth+'px';app.style.transform=`translate(-50%,-50%) rotate(${a}deg)`}else app.style.width=app.style.height=app.style.transform=''}
 function pt(e){return !ROT?{x:e.clientX,y:e.clientY}:ROT===-90?{x:-e.clientY,y:e.clientX}:{x:e.clientY,y:-e.clientX}}
-function layout(){rotState();
-  const kh=Math.round(Math.max(36,Math.min(60,(ROT?innerWidth:innerHeight)*.062)));
-  document.documentElement.style.setProperty('--kh',kh+'px');
+function layout(){try{window.scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}catch(_){}
+  rotState();const app=$('#app');if(!ROT&&LOCKP)app.style.height=innerHeight+'px'; // exact screen height, no stale size after a turn
+  const R=document.documentElement.style;let kh=Math.round(Math.max(36,Math.min(60,(ROT?innerWidth:innerHeight)*.062)));R.setProperty('--kh',kh+'px');
   if($('#game').hidden)return;
-  const w=$('#app').clientWidth-32;
-  const used=$('#hdr').offsetHeight+$('#sub').offsetHeight+$('#pads').offsetHeight+$('#tools').offsetHeight+$('#brand').offsetHeight+($('#brand').hidden?76:86);
-  const h=$('#game').clientHeight-used;
-  const bs=Math.floor(Math.max(220,Math.min(w,h,620)));
-  document.documentElement.style.setProperty('--bs',bs+'px');
+  const fit=()=>{const w=app.clientWidth-32;
+    const used=$('#hdr').offsetHeight+$('#sub').offsetHeight+$('#pads').offsetHeight+$('#tools').offsetHeight+$('#brand').offsetHeight+($('#brand').hidden?76:86);
+    const h=$('#game').clientHeight-used;R.setProperty('--bs',Math.floor(Math.max(220,Math.min(w,h,620)))+'px');return h-w};
+  let spare=fit();
+  if(LOCKP&&spare>8){kh=Math.round(Math.min(84,kh+spare/4.4));R.setProperty('--kh',kh+'px');spare=fit(); // use the whole screen: bigger keys fill the empty space
+    if(spare<0){kh=Math.max(36,Math.round(kh+spare/4.4));R.setProperty('--kh',kh+'px');fit()}}
 }
-window.addEventListener('resize',()=>{layout();renderFloats()});window.addEventListener('orientationchange',()=>setTimeout(()=>{layout();renderFloats()},250));
+function relayout(){[0,120,350,700].forEach(t=>setTimeout(()=>{layout();renderFloats()},t))} // iOS reports the new size late after a turn
+function lockPortrait(){try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('portrait').catch(()=>{})}catch(_){}}
+window.addEventListener('resize',relayout);window.addEventListener('orientationchange',relayout);
+if(window.visualViewport)visualViewport.addEventListener('resize',relayout);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)relayout()});window.addEventListener('pageshow',relayout);
+if(LOCKP){lockPortrait();document.addEventListener('pointerdown',lockPortrait,{once:true})}
 
 /* --- never zoom: double tap, pinch (iOS gesture events) and ctrl/trackpad zoom; not on klunkevoks.dk, where the game sits inside a normal shop page --- */
 if(LOCKP){
